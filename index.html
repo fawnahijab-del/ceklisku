@@ -112,6 +112,22 @@
     }
     .header-title { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
     .header-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .online-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #065f46;
+      font-size: 11px;
+      font-weight: 700;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .online-bar::-webkit-scrollbar { display: none; }
     .stats-pill {
       background: var(--primary-light);
       color: var(--primary);
@@ -177,7 +193,36 @@
       border: 1px solid rgba(229, 231, 235, 0.7);
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
-    .task-card.completing { opacity: 0; transform: translateX(20px); }
+    .task-card.is-urgent {
+      background: #fff5f5;
+      border-color: #fecaca;
+      box-shadow: 0 3px 12px rgba(239, 68, 68, 0.12);
+    }
+    .badge-urgent {
+      background: #ef4444;
+      color: #fff;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .urgent-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .urgent-toggle input { width: auto; margin: 0; transform: scale(1.2); }
+    .urgent-toggle.active {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
 
     .check-btn {
       width: 24px;
@@ -447,6 +492,7 @@
         </div>
         <div class="stats-pill" id="statsPill">0 tugas</div>
       </div>
+      <div class="online-bar" id="onlineBar" style="display:none;"></div>
     </header>
 
     <div class="chips" id="categoryChips"></div>
@@ -481,6 +527,12 @@
       <div>
         <label class="field-label" for="taskBizSelect">Usaha</label>
         <select id="taskBizSelect"></select>
+      </div>
+      <div>
+        <label class="urgent-toggle" id="urgentToggleLabel">
+          <input id="taskUrgentInput" type="checkbox" />
+          <span>🔥 Tandai Urgent / Butuh Cepat (muncul paling atas)</span>
+        </label>
       </div>
       <div>
         <label class="field-label">Tenggat Waktu (Opsional)</label>
@@ -687,6 +739,16 @@
       const roleLabel = currentProfile?.role === 'admin' ? 'Admin' : 'Owner';
       document.getElementById('headerSub').textContent = `${name} · ${roleLabel}`;
 
+      const onlineBar = document.getElementById('onlineBar');
+      const onlineProfiles = profiles.filter(p => isOnline(p.last_seen_at));
+      if (onlineProfiles.length > 0) {
+        const names = onlineProfiles.map(p => escapeHtml(p.display_name)).join(', ');
+        onlineBar.innerHTML = `<span class="online-dot on" style="margin-right:2px;flex-shrink:0;"></span><span>Aktif (${onlineProfiles.length}): ${names}</span>`;
+        onlineBar.style.display = 'flex';
+      } else {
+        onlineBar.style.display = 'none';
+      }
+
       const activeTasks = tasks.filter(t => !t.done);
       const doneTasks = tasks.filter(t => t.done);
       const titleEl = document.getElementById('headerTitle');
@@ -738,7 +800,12 @@
 
     function renderTasks(activeTasks) {
       const main = document.getElementById('mainContent');
-      const list = selectedBiz === 'all' ? activeTasks : activeTasks.filter(t => t.business_id === selectedBiz);
+      const list = (selectedBiz === 'all' ? activeTasks : activeTasks.filter(t => t.business_id === selectedBiz))
+        .slice()
+        .sort((a, b) => {
+          if (Boolean(b.is_urgent) !== Boolean(a.is_urgent)) return b.is_urgent ? 1 : -1;
+          return (b.created_at || '').localeCompare(a.created_at || '');
+        });
       if (businesses.length === 0) {
         main.innerHTML = `<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Belum ada usaha ditugaskan</div><div class="empty-sub">Minta Admin untuk mengatur akses usahamu.</div></div>`;
         return;
@@ -750,16 +817,21 @@
       main.innerHTML = `<div class="task-list">${list.map(task => {
         const b = getBiz(task.business_id);
         const dl = getDeadlineInfo(task);
+        const urg = Boolean(task.is_urgent);
         return `
-          <div class="task-card" data-id="${task.id}" style="border-left:4px solid ${b.color};">
-            <button class="check-btn" data-action="toggle" style="border-color:${b.color};"></button>
+          <div class="task-card ${urg ? 'is-urgent' : ''}" data-id="${task.id}" style="border-left:4px solid ${urg ? '#ef4444' : b.color};">
+            <button class="check-btn" data-action="toggle" style="border-color:${urg ? '#ef4444' : b.color};"></button>
             <div class="task-body" data-action="edit">
               <div class="task-title-row">
                 <div class="task-title">${escapeHtml(task.title)}</div>
                 <span class="badge" style="background:${b.color}22;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
               </div>
-              ${dl ? `<div class="task-meta"><span class="badge badge-time ${dl.cls}">${dl.icon} ${dl.text}</span></div>` : ''}
+              ${(urg || dl) ? `<div class="task-meta">
+                ${urg ? `<span class="badge badge-urgent">🔥 URGENT</span>` : ''}
+                ${dl ? `<span class="badge badge-time ${dl.cls}">${dl.icon} ${dl.text}</span>` : ''}
+              </div>` : ''}
             </div>
+            <button class="icon-btn" data-action="urgent" title="Tandai Urgent" style="opacity:${urg ? '1' : '0.35'};">🔥</button>
             <button class="icon-btn danger" data-action="delete">🗑️</button>
           </div>`;
       }).join('')}</div>`;
@@ -817,16 +889,23 @@
               </div>
             </div>`;
         }).join('')}
+        ${currentProfile?.role === 'admin' ? `
         <div style="margin-top:20px;">
-          <button class="btn-outline" id="logoutBtn">Keluar Akun</button>
-        </div>
+          <button class="btn-outline" id="logoutBtn">Keluar Akun (Admin)</button>
+        </div>` : `
+        <div style="margin-top:20px;text-align:center;font-size:12px;color:var(--muted);">
+          🔒 Perangkat terkunci ke akun <b>${escapeHtml(currentProfile?.display_name || '')}</b>
+        </div>`}
       `;
-      document.getElementById('logoutBtn').addEventListener('click', async () => {
-        await sb.auth.signOut();
-        currentUser = null;
-        currentProfile = null;
-        showLogin();
-      });
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+          await sb.auth.signOut();
+          currentUser = null;
+          currentProfile = null;
+          showLogin();
+        });
+      }
     }
 
     function bindTaskEvents(container) {
@@ -835,8 +914,20 @@
         card.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleTask(id, card));
         const editEl = card.querySelector('[data-action="edit"]');
         if (editEl) editEl.addEventListener('click', () => openTaskModal(id));
+        const urgBtn = card.querySelector('[data-action="urgent"]');
+        if (urgBtn) urgBtn.addEventListener('click', () => toggleUrgent(id));
         card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteTask(id));
       });
+    }
+
+    async function toggleUrgent(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      const next = !Boolean(task.is_urgent);
+      await sb.from('tasks').update({ is_urgent: next }).eq('id', id);
+      await loadTasks();
+      render();
+      showToast(next ? '🔥 Ditandai Urgent (paling atas)' : 'Urgent dimatikan');
     }
 
     async function toggleTask(id, card) {
@@ -865,8 +956,14 @@
     const taskModal = document.getElementById('taskModal');
     const taskTitleInput = document.getElementById('taskTitleInput');
     const taskBizSelect = document.getElementById('taskBizSelect');
+    const taskUrgentInput = document.getElementById('taskUrgentInput');
+    const urgentToggleLabel = document.getElementById('urgentToggleLabel');
     const taskDateInput = document.getElementById('taskDateInput');
     const taskTimeInput = document.getElementById('taskTimeInput');
+
+    taskUrgentInput.addEventListener('change', () => {
+      urgentToggleLabel.classList.toggle('active', taskUrgentInput.checked);
+    });
 
     function openTaskModal(id = null) {
       editingTaskId = id;
@@ -877,12 +974,16 @@
         document.getElementById('modalTitle').textContent = 'Edit Tugas';
         taskTitleInput.value = t.title;
         taskBizSelect.value = t.business_id;
+        taskUrgentInput.checked = Boolean(t.is_urgent);
+        urgentToggleLabel.classList.toggle('active', taskUrgentInput.checked);
         taskDateInput.value = t.due_date || '';
         taskTimeInput.value = t.due_time || '';
       } else {
         document.getElementById('modalTitle').textContent = 'Tambah Tugas';
         taskTitleInput.value = '';
         taskBizSelect.value = selectedBiz !== 'all' ? selectedBiz : businesses[0]?.id || '';
+        taskUrgentInput.checked = false;
+        urgentToggleLabel.classList.remove('active');
         taskDateInput.value = '';
         taskTimeInput.value = '';
       }
@@ -912,6 +1013,7 @@
       const payload = {
         title,
         business_id: taskBizSelect.value,
+        is_urgent: taskUrgentInput.checked,
         due_date: taskDateInput.value,
         due_time: taskTimeInput.value
       };
