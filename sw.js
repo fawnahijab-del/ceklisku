@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ceklisku-cache-v6';
+const CACHE_NAME = 'ceklisku-cache-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -24,8 +24,22 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
+// Network-first for HTML so phones ALWAYS get the latest update immediately
 self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.mode === 'navigate' || req.url.endsWith('.html')) {
+    event.respondWith(
+      fetch(req)
+        .then(res => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
+    caches.match(req).then(cached => cached || fetch(req))
   );
 });
