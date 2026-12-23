@@ -29,6 +29,42 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
+    body.light-mode {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
+      --shadow: 0 2px 10px rgba(17, 24, 39, 0.06);
+    }
+    body.light-mode header { background: rgba(244, 246, 251, 0.92); border-bottom-color: rgba(229, 231, 235, 0.7); }
+    body.light-mode nav.bottom-nav { background: rgba(255, 255, 255, 0.96); }
+    body.light-mode input, body.light-mode select, body.light-mode .quick-btn, body.light-mode .urgent-toggle { background: #f9fafb; }
+    body.light-mode .online-bar { background: #ecfdf5; color: #065f46; }
+    body.light-mode .task-card { border-color: rgba(229, 231, 235, 0.8); }
+    body.light-mode .task-card.is-urgent { background: #fff5f5; border-color: #fecaca; }
+    body.light-mode .badge-author { background: #f1f5f9; color: #475569; }
+    body.light-mode .btn-cancel { background: #e5e7eb; color: #111827; }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      padding: 0;
+    }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
@@ -525,7 +561,10 @@
           <h1 class="header-title" id="headerTitle">CeklisKu</h1>
           <div class="header-sub" id="headerSub"></div>
         </div>
-        <div class="stats-pill" id="statsPill">0 tugas</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="theme-btn" id="themeToggleBtn" title="Ganti mode gelap/terang">☀️</button>
+          <div class="stats-pill" id="statsPill">0 tugas</div>
+        </div>
       </div>
       <div class="online-bar" id="onlineBar" style="display:none;"></div>
     </header>
@@ -1040,33 +1079,36 @@
       });
     }
 
-    let pendingDoneId = null;
+    let pendingConfirmAction = null;
     const confirmDoneModal = document.getElementById('confirmDoneModal');
+    const confirmDoneTitle = confirmDoneModal.querySelector('.sheet-title');
     const confirmDoneText = document.getElementById('confirmDoneText');
+    const confirmDoneBtn = document.getElementById('confirmDoneBtn');
+
+    function openConfirmModal({ title, html, okText, okBg, onOk }) {
+      confirmDoneTitle.textContent = title;
+      confirmDoneText.innerHTML = html;
+      confirmDoneBtn.textContent = okText;
+      confirmDoneBtn.style.background = okBg || 'var(--success)';
+      pendingConfirmAction = onOk;
+      confirmDoneModal.classList.add('open');
+    }
 
     document.getElementById('cancelDoneBtn').addEventListener('click', () => {
-      pendingDoneId = null;
+      pendingConfirmAction = null;
       confirmDoneModal.classList.remove('open');
     });
     confirmDoneModal.addEventListener('click', e => {
       if (e.target === confirmDoneModal) {
-        pendingDoneId = null;
+        pendingConfirmAction = null;
         confirmDoneModal.classList.remove('open');
       }
     });
-    document.getElementById('confirmDoneBtn').addEventListener('click', async () => {
-      if (!pendingDoneId) return;
-      const id = pendingDoneId;
-      pendingDoneId = null;
+    confirmDoneBtn.addEventListener('click', async () => {
+      const fn = pendingConfirmAction;
+      pendingConfirmAction = null;
       confirmDoneModal.classList.remove('open');
-      await sb.from('tasks').update({
-        done: true,
-        completed_by: currentUser.id,
-        completed_at: new Date().toISOString()
-      }).eq('id', id);
-      await loadTasks();
-      render();
-      showToast('✓ Selesai! Masuk riwayat');
+      if (fn) await fn();
     });
 
     async function toggleUrgent(id) {
@@ -1079,30 +1121,61 @@
       showToast(next ? '🔥 Ditandai Urgent (paling atas)' : 'Urgent dimatikan');
     }
 
-    async function toggleTask(id, card) {
+    async function toggleTask(id) {
       const task = tasks.find(t => t.id === id);
       if (!task) return;
       if (!task.done) {
-        pendingDoneId = id;
-        confirmDoneText.innerHTML = `Yakin sudah menyelesaikan tugas <b>"${escapeHtml(task.title)}"</b>?`;
-        confirmDoneModal.classList.add('open');
+        openConfirmModal({
+          title: 'Konfirmasi Selesai',
+          html: `Yakin sudah menyelesaikan tugas <b>"${escapeHtml(task.title)}"</b>?`,
+          okText: '✓ Ya, Selesai',
+          okBg: 'var(--success)',
+          onOk: async () => {
+            await sb.from('tasks').update({
+              done: true,
+              completed_by: currentUser.id,
+              completed_at: new Date().toISOString()
+            }).eq('id', id);
+            await loadTasks();
+            render();
+            showToast('✓ Selesai! Masuk riwayat');
+          }
+        });
         return;
       }
-      await sb.from('tasks').update({
-        done: false,
-        completed_by: null,
-        completed_at: null
-      }).eq('id', id);
-      await loadTasks();
-      render();
-      showToast('↩ Dikembalikan ke daftar aktif');
+      openConfirmModal({
+        title: 'Kembalikan Tugas',
+        html: `Kembalikan <b>"${escapeHtml(task.title)}"</b> ke daftar aktif?`,
+        okText: '↩ Ya, Kembali',
+        okBg: 'var(--primary)',
+        onOk: async () => {
+          await sb.from('tasks').update({
+            done: false,
+            completed_by: null,
+            completed_at: null
+          }).eq('id', id);
+          await loadTasks();
+          render();
+          showToast('↩ Dikembalikan ke daftar aktif');
+        }
+      });
     }
 
     async function deleteTask(id) {
-      await sb.from('tasks').delete().eq('id', id);
-      await loadTasks();
-      render();
-      showToast('Tugas dihapus');
+      const task = tasks.find(t => t.id === id);
+      const label = task ? `<b>"${escapeHtml(task.title)}"</b>` : 'tugas ini';
+      openConfirmModal({
+        title: 'Hapus Tugas',
+        html: `Yakin mau menghapus ${label}? Data yang dihapus tidak bisa dikembalikan.`,
+        okText: '🗑️ Ya, Hapus',
+        okBg: '#ef4444',
+        onOk: async () => {
+          await sb.from('tasks').delete().eq('id', id);
+          await loadTasks();
+          render();
+          showToast('Tugas dihapus');
+        }
+      });
     }
 
     // Modal
@@ -1184,6 +1257,20 @@
 
     document.querySelectorAll('.nav-btn').forEach(b => {
       b.addEventListener('click', () => { activeTab = b.dataset.tab; render(); });
+    });
+
+    // Theme toggle (Dark / Light)
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      document.body.classList.toggle('light-mode', isLight);
+      themeToggleBtn.textContent = isLight ? '🌙' : '☀️';
+      localStorage.setItem('ceklisku_theme', mode);
+    }
+    applyTheme(localStorage.getItem('ceklisku_theme') || 'dark');
+    themeToggleBtn.addEventListener('click', () => {
+      const isLight = document.body.classList.contains('light-mode');
+      applyTheme(isLight ? 'dark' : 'light');
     });
 
     if ('serviceWorker' in navigator) {
