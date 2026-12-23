@@ -8,9 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="CeklisKu" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <title>CeklisKu — To-Do Sederhana</title>
+  <title>CeklisKu — To-Do Tim</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -23,16 +24,12 @@
       --danger: #ef4444;
       --danger-light: #fef2f2;
       --success: #10b981;
-      --warning: #f59e0b;
       --radius: 16px;
       --shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       margin: 0;
@@ -55,6 +52,47 @@
       padding-bottom: calc(84px + var(--safe-bottom));
     }
 
+    /* Login Screen */
+    .login-screen {
+      width: 100%;
+      max-width: 420px;
+      min-height: 100dvh;
+      padding: 32px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+    }
+    .login-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      box-shadow: 0 10px 24px rgba(79, 70, 229, 0.3);
+    }
+    .login-card {
+      background: var(--surface);
+      padding: 22px;
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .login-error {
+      background: var(--danger-light);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: none;
+    }
+
     /* Header */
     header {
       position: sticky;
@@ -63,41 +101,28 @@
       background: rgba(244, 246, 251, 0.92);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      padding: 16px 16px 10px;
+      padding: 14px 16px 8px;
       border-bottom: 1px solid rgba(229, 231, 235, 0.6);
     }
-
     .header-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
-
-    .header-title {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin: 0;
-    }
-
-    .header-date {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
+    .header-title { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    .header-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .stats-pill {
       background: var(--primary-light);
       color: var(--primary);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       white-space: nowrap;
     }
 
-    /* Category Filter Chips */
+    /* Compact Colored Filter Chips */
     .chips {
       display: flex;
       gap: 6px;
@@ -106,7 +131,6 @@
       scrollbar-width: none;
     }
     .chips::-webkit-scrollbar { display: none; }
-
     .chip {
       border: 1px solid var(--border);
       background: var(--surface);
@@ -120,46 +144,31 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      transition: all 0.15s ease;
     }
     .chip.active {
       background: var(--primary);
       border-color: var(--primary);
       color: #fff;
-      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.2);
     }
-    .chip .count {
-      font-size: 10px;
-      opacity: 0.75;
-    }
+    .chip .count { font-size: 10px; opacity: 0.78; }
 
-    /* Main Content */
-    main {
-      padding: 12px 16px;
-      flex: 1;
-    }
-
+    /* Main */
+    main { padding: 10px 16px; flex: 1; }
     .section-label {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      margin: 14px 4px 8px;
+      margin: 12px 4px 6px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
     }
 
-    .task-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
+    .task-list { display: flex; flex-direction: column; gap: 8px; }
     .task-card {
       background: var(--surface);
-      border-radius: var(--radius);
+      border-radius: 14px;
       padding: 11px 12px;
       display: flex;
       align-items: center;
@@ -168,15 +177,12 @@
       border: 1px solid rgba(229, 231, 235, 0.7);
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
-    .task-card.completing {
-      opacity: 0;
-      transform: translateX(24px) scale(0.98);
-    }
+    .task-card.completing { opacity: 0; transform: translateX(20px); }
 
     .check-btn {
-      width: 26px;
-      height: 26px;
-      min-width: 26px;
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
       border-radius: 50%;
       border: 2px solid #cbd5e1;
       background: transparent;
@@ -185,30 +191,17 @@
       align-items: center;
       justify-content: center;
       padding: 0;
-      margin-top: 1px;
-      transition: all 0.15s ease;
+      font-size: 13px;
     }
-    .check-btn:active {
-      transform: scale(0.9);
-    }
-    .check-btn.done {
-      background: var(--success);
-      border-color: var(--success);
-      color: #fff;
-    }
+    .check-btn.done { background: var(--success); border-color: var(--success); color: #fff; }
 
-    .task-body {
-      flex: 1;
-      min-width: 0;
-    }
-
+    .task-body { flex: 1; min-width: 0; }
     .task-title-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-
     .task-title {
       font-size: 14px;
       font-weight: 600;
@@ -217,19 +210,8 @@
       flex: 1;
       min-width: 0;
     }
-    .task-card.is-done .task-title {
-      text-decoration: line-through;
-      color: var(--muted);
-      font-weight: 500;
-    }
-
-    .task-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-top: 5px;
-      align-items: center;
-    }
+    .task-card.is-done .task-title { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
 
     .badge {
       font-size: 10px;
@@ -242,111 +224,53 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .badge-time {
-      background: #f3f4f6;
-      color: #374151;
-    }
-    .badge-time.overdue {
-      background: var(--danger-light);
-      color: var(--danger);
-    }
-    .badge-time.soon {
-      background: #fffbeb;
-      color: #b45309;
-    }
-    .badge-done-at {
-      background: #ecfdf5;
-      color: #047857;
-    }
+    .badge-time { background: #f3f4f6; color: #374151; }
+    .badge-time.overdue { background: var(--danger-light); color: var(--danger); }
+    .badge-time.soon { background: #fffbeb; color: #b45309; }
+    .badge-done-at { background: #ecfdf5; color: #047857; }
 
-    .task-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
     .icon-btn {
       border: none;
       background: transparent;
       color: var(--muted);
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      font-size: 15px;
     }
-    .icon-btn:active {
-      background: #f3f4f6;
-    }
-    .icon-btn.danger {
-      color: var(--danger);
-    }
+    .icon-btn.danger { color: var(--danger); }
 
-    /* Empty State */
-    .empty {
-      text-align: center;
-      padding: 48px 24px;
-      color: var(--muted);
-    }
-    .empty-icon {
-      font-size: 44px;
-      margin-bottom: 10px;
-    }
-    .empty-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 4px;
-    }
-    .empty-sub {
-      font-size: 13px;
-    }
-
-    /* Category Management */
-    .cat-form {
+    /* Team Card */
+    .team-card {
       background: var(--surface);
-      padding: 14px;
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      margin-bottom: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .cat-row {
-      display: flex;
-      gap: 8px;
-    }
-    .cat-item {
-      background: var(--surface);
+      border-radius: 14px;
       padding: 12px 14px;
-      border-radius: var(--radius);
       box-shadow: var(--shadow);
+      margin-bottom: 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
-    }
-    .cat-item-left {
-      display: flex;
-      align-items: center;
       gap: 10px;
-      font-weight: 600;
-      font-size: 15px;
     }
-    .cat-dot {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
+    .online-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 5px;
     }
+    .online-dot.on { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+    .online-dot.off { background: #9ca3af; }
 
-    /* Inputs & Buttons */
+    .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .empty-icon { font-size: 40px; margin-bottom: 8px; }
+    .empty-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .empty-sub { font-size: 13px; }
+
     input, select {
       width: 100%;
       border: 1px solid var(--border);
@@ -358,11 +282,7 @@
       color: var(--text);
       outline: none;
     }
-    input:focus, select:focus {
-      border-color: var(--primary);
-      background: #fff;
-    }
-
+    input:focus, select:focus { border-color: var(--primary); background: #fff; }
     .btn-primary {
       background: var(--primary);
       color: #fff;
@@ -373,46 +293,37 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .btn-primary:active {
-      opacity: 0.9;
-      transform: scale(0.99);
-    }
-    .btn-link {
-      border: none;
+    .btn-outline {
       background: transparent;
       color: var(--danger);
-      font-size: 12px;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      padding: 4px 6px;
+      width: 100%;
     }
 
-    /* Floating Action Button */
     .fab {
       position: fixed;
       right: max(18px, calc(50% - 222px));
       bottom: calc(80px + var(--safe-bottom));
-      width: 58px;
-      height: 58px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       border: none;
       background: var(--primary);
       color: #fff;
-      font-size: 30px;
-      font-weight: 400;
+      font-size: 28px;
       box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 30;
-      transition: transform 0.15s ease;
-    }
-    .fab:active {
-      transform: scale(0.92);
     }
 
-    /* Bottom Navigation */
     nav.bottom-nav {
       position: fixed;
       bottom: 0;
@@ -440,17 +351,10 @@
       gap: 3px;
       padding: 6px 0;
       cursor: pointer;
-      border-radius: 12px;
     }
-    .nav-btn .nav-icon {
-      font-size: 20px;
-      line-height: 1;
-    }
-    .nav-btn.active {
-      color: var(--primary);
-    }
+    .nav-btn .nav-icon { font-size: 19px; line-height: 1; }
+    .nav-btn.active { color: var(--primary); }
 
-    /* Bottom Sheet Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -460,71 +364,33 @@
       align-items: flex-end;
       justify-content: center;
     }
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
     .sheet {
       width: 100%;
       max-width: 480px;
       background: var(--surface);
       border-radius: 24px 24px 0 0;
       padding: 18px 18px calc(22px + var(--safe-bottom));
-      animation: slideUp 0.2s ease-out;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    @keyframes slideUp {
-      from { transform: translateY(100%); }
-      to { transform: translateY(0); }
-    }
-    .sheet-handle {
-      width: 40px;
-      height: 4px;
-      background: #d1d5db;
-      border-radius: 99px;
-      margin: 0 auto 4px;
-    }
-    .sheet-title {
-      font-size: 18px;
-      font-weight: 800;
-      margin: 0;
-    }
-    .field-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 4px;
-      display: block;
-    }
-    .quick-dates {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
+    .sheet-handle { width: 40px; height: 4px; background: #d1d5db; border-radius: 99px; margin: 0 auto; }
+    .sheet-title { font-size: 18px; font-weight: 800; margin: 0; }
+    .field-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
+    .quick-dates { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
     .quick-btn {
       border: 1px solid var(--border);
       background: #f9fafb;
       color: var(--text);
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 10px;
+      padding: 4px 10px;
       border-radius: 999px;
       cursor: pointer;
     }
-    .quick-btn.active {
-      background: var(--primary-light);
-      color: var(--primary);
-      border-color: var(--primary);
-    }
-    .two-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-    /* Toast */
     .toast {
       position: fixed;
       left: 50%;
@@ -536,65 +402,55 @@
       border-radius: 999px;
       font-size: 13px;
       font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 12px;
       opacity: 0;
       pointer-events: none;
       transition: all 0.2s ease;
       z-index: 60;
       white-space: nowrap;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     }
-    .toast.show {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-    .toast button {
-      border: none;
-      background: transparent;
-      color: #a5b4fc;
-      font-weight: 800;
-      cursor: pointer;
-      padding: 0;
-      font-size: 13px;
-    }
-
-    .color-palette {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .color-swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-    .color-swatch.selected {
-      border-color: #111827;
-      transform: scale(1.1);
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
-  <div class="app">
+  <!-- Login Screen -->
+  <div class="login-screen" id="loginScreen" style="display:none;">
+    <div class="login-logo">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>
+      </svg>
+    </div>
+    <div style="text-align:center;">
+      <h1 style="margin:0;font-size:26px;font-weight:800;">CeklisKu</h1>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;">Login sekali saja — langsung lihat kerjaan usahamu</div>
+    </div>
+    <form class="login-card" id="loginForm">
+      <div class="login-error" id="loginError"></div>
+      <div>
+        <label class="field-label" for="loginUsername">Nama Owner</label>
+        <input id="loginUsername" type="text" placeholder="Contoh: dayat atau admin" autocomplete="username" required />
+      </div>
+      <div>
+        <label class="field-label" for="loginPassword">PIN / Password</label>
+        <input id="loginPassword" type="password" placeholder="Masukkan PIN/Password" autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">Masuk</button>
+    </form>
+  </div>
+
+  <!-- Main App -->
+  <div class="app" id="mainApp" style="display:none;">
     <header>
       <div class="header-top">
         <div>
           <h1 class="header-title" id="headerTitle">CeklisKu</h1>
-          <div class="header-date" id="headerDate"></div>
+          <div class="header-sub" id="headerSub"></div>
         </div>
         <div class="stats-pill" id="statsPill">0 tugas</div>
       </div>
     </header>
 
     <div class="chips" id="categoryChips"></div>
-
     <main id="mainContent"></main>
-
     <button class="fab" id="fabBtn" aria-label="Tambah tugas">+</button>
 
     <nav class="bottom-nav">
@@ -606,33 +462,30 @@
         <span class="nav-icon">🕒</span>
         <span>Riwayat</span>
       </button>
-      <button class="nav-btn" data-tab="categories">
-        <span class="nav-icon">🏷️</span>
-        <span>Kategori</span>
+      <button class="nav-btn" data-tab="team">
+        <span class="nav-icon">👥</span>
+        <span>Tim</span>
       </button>
     </nav>
   </div>
 
-  <!-- Add / Edit Task Sheet -->
+  <!-- Task Modal -->
   <div class="modal-backdrop" id="taskModal">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <h2 class="sheet-title" id="modalTitle">Tambah Tugas</h2>
       <div>
         <label class="field-label" for="taskTitleInput">Nama Tugas</label>
-        <input id="taskTitleInput" type="text" placeholder="Contoh: Beli susu & roti" maxlength="120" />
+        <input id="taskTitleInput" type="text" placeholder="Contoh: Cek stok barang" maxlength="140" />
       </div>
       <div>
-        <label class="field-label" for="taskCatInput">Kategori (bebas ketik / pilih)</label>
-        <input id="taskCatInput" type="text" list="catDatalist" placeholder="Ketik kategori bebas (mis. Kerja, Kuliah)" maxlength="24" />
-        <datalist id="catDatalist"></datalist>
-        <div class="quick-dates" id="modalCatChips" style="margin-top:6px;"></div>
+        <label class="field-label" for="taskBizSelect">Usaha</label>
+        <select id="taskBizSelect"></select>
       </div>
       <div>
         <label class="field-label">Tenggat Waktu (Opsional)</label>
         <div class="quick-dates">
           <button type="button" class="quick-btn" data-quick="plus1h">+1 jam</button>
-          <button type="button" class="quick-btn" data-quick="plus3h">+3 jam</button>
           <button type="button" class="quick-btn" data-quick="today">Hari ini</button>
           <button type="button" class="quick-btn" data-quick="tomorrow">Besok</button>
           <button type="button" class="quick-btn" data-quick="clear">Tanpa tenggat</button>
@@ -646,130 +499,52 @@
     </div>
   </div>
 
-  <!-- Toast -->
-  <div class="toast" id="toast">
-    <span id="toastMsg"></span>
-    <button id="toastUndo" style="display:none;">Urungkan</button>
-  </div>
+  <div class="toast" id="toast"><span id="toastMsg"></span></div>
 
   <script>
-    const STORAGE_KEY = 'ceklisku_v3';
-    const PALETTE = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6'];
+    const SUPABASE_URL = 'https://yheuacctmdahflvblwci.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_PsisvpIma6J3eqr-oZhacw_LFq4QkUj';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const DEFAULT_STATE = {
-      categories: [
-        { id: 'superlaundry', name: 'SuperLaundry', emoji: '🧺', color: '#0ea5e9' },
-        { id: 'fawra-store', name: 'Fawra Store', emoji: '🛍️', color: '#ec4899' },
-        { id: 'eskristal', name: 'EsKristal', emoji: '🧊', color: '#4f46e5' },
-        { id: 'mooodrink', name: 'Mooodrink', emoji: '🧋', color: '#f59e0b' },
-        { id: 'pribadi', name: 'Pribadi', emoji: '🏠', color: '#10b981' }
-      ],
-      tasks: [
-        {
-          id: 'sample-1',
-          title: 'Cek stok deterjen & pewangi',
-          categoryId: 'superlaundry',
-          date: '',
-          time: '',
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        },
-        {
-          id: 'sample-2',
-          title: 'Update katalog produk & balas chat customer',
-          categoryId: 'fawra-store',
-          date: '',
-          time: '',
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        },
-        {
-          id: 'sample-3',
-          title: 'Antar pesanan es kristal ke warung langganan',
-          categoryId: 'eskristal',
-          date: '',
-          time: '',
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        },
-        {
-          id: 'sample-4',
-          title: 'Beli bahan cup & sedotan Mooodrink',
-          categoryId: 'mooodrink',
-          date: '',
-          time: '',
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        },
-        {
-          id: 'sample-5',
-          title: 'Rekap pengeluaran harian',
-          categoryId: 'pribadi',
-          date: '',
-          time: '',
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        }
-      ]
-    };
-
-    let state = loadState();
+    let currentUser = null;
+    let currentProfile = null;
+    let businesses = [];
+    let tasks = [];
+    let profiles = [];
     let activeTab = 'tasks';
-    let selectedCategory = 'all';
+    let selectedBiz = 'all';
     let editingTaskId = null;
-    let newCatColor = PALETTE[0];
     let toastTimer = null;
-    let lastUndoAction = null;
+    let heartbeatTimer = null;
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
-          return structuredClone(DEFAULT_STATE);
-        }
-        return parsed;
-      } catch {
-        return structuredClone(DEFAULT_STATE);
-      }
+    function toInternalEmail(username) {
+      const clean = username.trim().toLowerCase();
+      if (clean.includes('@')) return clean;
+      return `${clean.replace(/[^a-z0-9._-]/g, '')}@ceklisku.app`;
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function uid() {
-      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    }
-
-    function todayStr() {
-      const d = new Date();
-      return d.toISOString().slice(0, 10);
-    }
-
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
     function tomorrowStr() {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
+      const d = new Date(); d.setDate(d.getDate() + 1);
       return d.toISOString().slice(0, 10);
     }
 
-    function getCategory(id) {
-      return state.categories.find(c => c.id === id) || { id: 'umum', name: 'Umum', emoji: '📌', color: '#6b7280' };
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
     }
 
-    function formatHeaderDate() {
-      return new Date().toLocaleDateString('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      });
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function getBiz(id) {
+      return businesses.find(b => b.id === id) || { id, name: id, emoji: '🏪', color: '#6b7280' };
     }
 
     function formatShortDate(dateStr) {
@@ -780,236 +555,281 @@
       return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     }
 
-    function formatCompletedAt(iso) {
-      if (!iso) return '';
-      const d = new Date(iso);
-      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function getDayGroupLabel(iso) {
-      const d = new Date(iso);
-      const key = d.toISOString().slice(0, 10);
-      if (key === todayStr()) return 'Hari ini';
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      if (key === yesterday.toISOString().slice(0, 10)) return 'Kemarin';
-      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
-    }
-
     function getDeadlineInfo(task) {
-      if (task.done || !task.date) return null;
+      if (task.done || !task.due_date) return null;
       const now = new Date();
-      const target = new Date(`${task.date}T${task.time || '23:59'}:00`);
-      const diffMs = target - now;
-      const diffMin = Math.round(diffMs / 60000);
-      const baseText = `${formatShortDate(task.date)}${task.time ? ', ' + task.time : ''}`;
-
+      const target = new Date(`${task.due_date}T${task.due_time || '23:59'}:00`);
+      const diffMin = Math.round((target - now) / 60000);
+      const baseText = `${formatShortDate(task.due_date)}${task.due_time ? ', ' + task.due_time : ''}`;
       if (diffMin < 0) {
-        const absMin = Math.abs(diffMin);
-        const ago = absMin < 60
-          ? `${absMin} mnt`
-          : absMin < 1440
-            ? `${Math.floor(absMin / 60)} jam`
-            : `${Math.floor(absMin / 1440)} hari`;
+        const a = Math.abs(diffMin);
+        const ago = a < 60 ? `${a} mnt` : a < 1440 ? `${Math.floor(a / 60)} jam` : `${Math.floor(a / 1440)} hari`;
         return { text: `Terlambat ${ago} · ${baseText}`, cls: 'overdue', icon: '⚠️' };
       }
       if (diffMin <= 180) {
-        const left = diffMin < 60
-          ? `${diffMin} mnt lagi`
-          : `${Math.floor(diffMin / 60)}j ${diffMin % 60}m lagi`;
+        const left = diffMin < 60 ? `${diffMin} mnt lagi` : `${Math.floor(diffMin / 60)}j ${diffMin % 60}m lagi`;
         return { text: `${left} (${baseText})`, cls: 'soon', icon: '⏳' };
       }
-      return { text: `Tenggat ${baseText}`, cls: '', icon: '⏰' };
+      return { text: baseText, cls: '', icon: '⏰' };
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[s]));
+    function formatTimeAgo(iso) {
+      if (!iso) return '-';
+      const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+      if (diffSec < 90) return 'Online sekarang';
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)} mnt lalu`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} jam lalu`;
+      return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     }
 
-    function showToast(msg, undoFn = null) {
-      const toast = document.getElementById('toast');
-      const toastMsg = document.getElementById('toastMsg');
-      const toastUndo = document.getElementById('toastUndo');
-      toastMsg.textContent = msg;
-      lastUndoAction = undoFn;
-      toastUndo.style.display = undoFn ? 'inline' : 'none';
-      toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toast.classList.remove('show');
-      }, 3200);
+    function isOnline(iso) {
+      if (!iso) return false;
+      return (Date.now() - new Date(iso).getTime()) < 90000;
     }
 
-    document.getElementById('toastUndo').addEventListener('click', () => {
-      if (lastUndoAction) {
-        lastUndoAction();
-        lastUndoAction = null;
+    // Auth init
+    async function init() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        currentUser = session.user;
+        await enterApp();
+      } else {
+        showLogin();
       }
-      document.getElementById('toast').classList.remove('show');
+    }
+
+    function showLogin() {
+      document.getElementById('loginScreen').style.display = 'flex';
+      document.getElementById('mainApp').style.display = 'none';
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.style.display = 'none';
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa...';
+
+      const { data, error } = await sb.auth.signInWithPassword({
+        email: toInternalEmail(username),
+        password
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Masuk';
+
+      if (error) {
+        errEl.textContent = 'Nama atau PIN/Password salah.';
+        errEl.style.display = 'block';
+        return;
+      }
+      currentUser = data.user;
+      await enterApp();
     });
 
-    function render() {
-      document.getElementById('headerDate').textContent = formatHeaderDate();
-      const activeTasks = state.tasks.filter(t => !t.done);
-      const doneTasks = state.tasks.filter(t => t.done);
+    async function enterApp() {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'flex';
 
-      const headerTitle = document.getElementById('headerTitle');
-      const statsPill = document.getElementById('statsPill');
+      // Record visit (+1) and update last_seen_at
+      await sb.rpc('record_visit');
+
+      await loadData();
+      render();
+
+      // Heartbeat every 30s so online status stays live
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(async () => {
+        await sb.rpc('touch_last_seen');
+        if (activeTab === 'team') await loadProfiles();
+        render();
+      }, 30000);
+
+      // Realtime updates
+      sb.channel('ceklisku-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async () => {
+          await loadTasks();
+          render();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async () => {
+          await loadProfiles();
+          if (activeTab === 'team') render();
+        })
+        .subscribe();
+    }
+
+    async function loadData() {
+      await Promise.all([loadBusinesses(), loadTasks(), loadProfiles()]);
+      currentProfile = profiles.find(p => p.id === currentUser.id) || null;
+    }
+
+    async function loadBusinesses() {
+      const { data } = await sb.from('businesses').select('*').order('name');
+      businesses = data || [];
+    }
+
+    async function loadTasks() {
+      const { data } = await sb.from('tasks').select('*').order('created_at', { ascending: false });
+      tasks = data || [];
+    }
+
+    async function loadProfiles() {
+      const { data } = await sb.from('profiles').select('*').order('last_seen_at', { ascending: false });
+      profiles = data || [];
+    }
+
+    function render() {
+      const name = currentProfile?.display_name || currentUser?.email?.split('@')[0] || 'User';
+      const roleLabel = currentProfile?.role === 'admin' ? 'Admin' : 'Owner';
+      document.getElementById('headerSub').textContent = `${name} · ${roleLabel}`;
+
+      const activeTasks = tasks.filter(t => !t.done);
+      const doneTasks = tasks.filter(t => t.done);
+      const titleEl = document.getElementById('headerTitle');
+      const pillEl = document.getElementById('statsPill');
       const fabBtn = document.getElementById('fabBtn');
       const chipsEl = document.getElementById('categoryChips');
 
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === activeTab);
-      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
 
       if (activeTab === 'tasks') {
-        headerTitle.textContent = 'CeklisKu';
-        statsPill.textContent = `${activeTasks.length} aktif`;
-        fabBtn.style.display = 'flex';
+        titleEl.textContent = 'CeklisKu';
+        pillEl.textContent = `${activeTasks.length} aktif`;
+        fabBtn.style.display = businesses.length > 0 ? 'flex' : 'none';
         chipsEl.style.display = 'flex';
         renderChips(activeTasks);
         renderTasks(activeTasks);
       } else if (activeTab === 'history') {
-        headerTitle.textContent = 'Riwayat';
-        statsPill.textContent = `${doneTasks.length} selesai`;
+        titleEl.textContent = 'Riwayat';
+        pillEl.textContent = `${doneTasks.length} selesai`;
         fabBtn.style.display = 'none';
         chipsEl.style.display = 'none';
         renderHistory(doneTasks);
       } else {
-        headerTitle.textContent = 'Kategori';
-        statsPill.textContent = `${state.categories.length} kategori`;
+        titleEl.textContent = 'Tim';
+        const onlineCount = profiles.filter(p => isOnline(p.last_seen_at)).length;
+        pillEl.textContent = `${onlineCount} online`;
         fabBtn.style.display = 'none';
         chipsEl.style.display = 'none';
-        renderCategories();
+        renderTeam();
       }
     }
 
     function renderChips(activeTasks) {
-      const chipsEl = document.getElementById('categoryChips');
-      const allBtn = `<button class="chip ${selectedCategory === 'all' ? 'active' : ''}" data-cat="all">Semua <span class="count">${activeTasks.length}</span></button>`;
-      const catBtns = state.categories.map(c => {
-        const count = activeTasks.filter(t => t.categoryId === c.id).length;
-        const isActive = selectedCategory === c.id;
+      const el = document.getElementById('categoryChips');
+      const allBtn = `<button class="chip ${selectedBiz === 'all' ? 'active' : ''}" data-biz="all">Semua <span class="count">${activeTasks.length}</span></button>`;
+      const bizBtns = businesses.map(b => {
+        const count = activeTasks.filter(t => t.business_id === b.id).length;
+        const isActive = selectedBiz === b.id;
         const style = isActive
-          ? `background:${c.color};border-color:${c.color};color:#fff;box-shadow:0 2px 8px ${c.color}44;`
-          : `background:${c.color}14;border-color:${c.color}44;color:${c.color};`;
-        return `<button class="chip ${isActive ? 'active' : ''}" data-cat="${c.id}" style="${style}">${c.emoji} ${escapeHtml(c.name)} <span class="count">${count}</span></button>`;
+          ? `background:${b.color};border-color:${b.color};color:#fff;`
+          : `background:${b.color}14;border-color:${b.color}44;color:${b.color};`;
+        return `<button class="chip ${isActive ? 'active' : ''}" data-biz="${b.id}" style="${style}">${b.emoji} ${escapeHtml(b.name)} <span class="count">${count}</span></button>`;
       }).join('');
-      chipsEl.innerHTML = allBtn + catBtns;
-
-      chipsEl.querySelectorAll('.chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedCategory = btn.dataset.cat;
-          render();
-        });
+      el.innerHTML = allBtn + bizBtns;
+      el.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => { selectedBiz = btn.dataset.biz; render(); });
       });
     }
 
     function renderTasks(activeTasks) {
       const main = document.getElementById('mainContent');
-      let filtered = selectedCategory === 'all'
-        ? activeTasks
-        : activeTasks.filter(t => t.categoryId === selectedCategory);
-
-      // Sort: overdue / dated first, then undated, newest last
-      filtered.sort((a, b) => {
-        const aKey = a.date ? `${a.date}T${a.time || '23:59'}` : '9999-99-99T99:99';
-        const bKey = b.date ? `${b.date}T${b.time || '23:59'}` : '9999-99-99T99:99';
-        return aKey.localeCompare(bKey);
-      });
-
-      if (filtered.length === 0) {
-        main.innerHTML = `
-          <div class="empty">
-            <div class="empty-icon">🎉</div>
-            <div class="empty-title">Semua beres!</div>
-            <div class="empty-sub">Ketuk tombol <b>+</b> di kanan bawah untuk tambah tugas baru.</div>
-          </div>`;
+      const list = selectedBiz === 'all' ? activeTasks : activeTasks.filter(t => t.business_id === selectedBiz);
+      if (businesses.length === 0) {
+        main.innerHTML = `<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Belum ada usaha ditugaskan</div><div class="empty-sub">Minta Admin untuk mengatur akses usahamu.</div></div>`;
         return;
       }
-
-      main.innerHTML = `<div class="task-list">${filtered.map(task => {
-        const cat = getCategory(task.categoryId);
-        const deadline = getDeadlineInfo(task);
+      if (list.length === 0) {
+        main.innerHTML = `<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Semua beres!</div><div class="empty-sub">Ketuk <b>+</b> untuk tambah tugas baru.</div></div>`;
+        return;
+      }
+      main.innerHTML = `<div class="task-list">${list.map(task => {
+        const b = getBiz(task.business_id);
+        const dl = getDeadlineInfo(task);
         return `
-          <div class="task-card" data-id="${task.id}" style="border-left:4px solid ${cat.color};">
-            <button class="check-btn" data-action="toggle" aria-label="Selesai" style="border-color:${cat.color};"></button>
+          <div class="task-card" data-id="${task.id}" style="border-left:4px solid ${b.color};">
+            <button class="check-btn" data-action="toggle" style="border-color:${b.color};"></button>
             <div class="task-body" data-action="edit">
               <div class="task-title-row">
                 <div class="task-title">${escapeHtml(task.title)}</div>
-                <span class="badge" style="background:${cat.color}22;color:${cat.color};">${cat.emoji} ${escapeHtml(cat.name)}</span>
+                <span class="badge" style="background:${b.color}22;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
               </div>
-              ${deadline ? `<div class="task-meta"><span class="badge badge-time ${deadline.cls}">${deadline.icon} ${deadline.text}</span></div>` : ''}
+              ${dl ? `<div class="task-meta"><span class="badge badge-time ${dl.cls}">${dl.icon} ${dl.text}</span></div>` : ''}
             </div>
-            <div class="task-actions">
-              <button class="icon-btn danger" data-action="delete" aria-label="Hapus">🗑️</button>
-            </div>
+            <button class="icon-btn danger" data-action="delete">🗑️</button>
           </div>`;
       }).join('')}</div>`;
-
-      bindTaskCardEvents(main);
+      bindTaskEvents(main);
     }
 
     function renderHistory(doneTasks) {
       const main = document.getElementById('mainContent');
       if (doneTasks.length === 0) {
-        main.innerHTML = `
-          <div class="empty">
-            <div class="empty-icon">🕒</div>
-            <div class="empty-title">Belum ada riwayat</div>
-            <div class="empty-sub">Tugas yang sudah kamu ceklis akan muncul di sini.</div>
-          </div>`;
+        main.innerHTML = `<div class="empty"><div class="empty-icon">🕒</div><div class="empty-title">Belum ada riwayat</div><div class="empty-sub">Tugas yang sudah diceklis akan muncul di sini.</div></div>`;
         return;
       }
-
-      const sorted = [...doneTasks].sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-      const groups = {};
-      sorted.forEach(t => {
-        const label = getDayGroupLabel(t.completedAt || t.createdAt);
-        if (!groups[label]) groups[label] = [];
-        groups[label].push(t);
-      });
-
-      let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:4px;">
-        <button class="btn-link" id="clearHistoryBtn">Hapus semua riwayat</button>
-      </div>`;
-
-      for (const [label, items] of Object.entries(groups)) {
-        html += `<div class="section-label"><span>${label}</span><span>${items.length}</span></div>`;
-        html += `<div class="task-list">${items.map(task => {
-          const cat = getCategory(task.categoryId);
-          return `
-            <div class="task-card is-done" data-id="${task.id}">
-              <button class="check-btn done" data-action="toggle" aria-label="Kembalikan">✓</button>
-              <div class="task-body">
+      const sorted = [...doneTasks].sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
+      main.innerHTML = `<div class="task-list">${sorted.map(task => {
+        const b = getBiz(task.business_id);
+        const jam = task.completed_at ? new Date(task.completed_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <div class="task-card is-done" data-id="${task.id}" style="border-left:4px solid ${b.color};">
+            <button class="check-btn done" data-action="toggle">✓</button>
+            <div class="task-body">
+              <div class="task-title-row">
                 <div class="task-title">${escapeHtml(task.title)}</div>
-                <div class="task-meta">
-                  <span class="badge" style="background:${cat.color}15;color:${cat.color};">${cat.emoji} ${escapeHtml(cat.name)}</span>
-                  <span class="badge badge-done-at">✓ Selesai ${formatCompletedAt(task.completedAt)}</span>
-                </div>
+                <span class="badge" style="background:${b.color}18;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
               </div>
-              <div class="task-actions">
-                <button class="icon-btn danger" data-action="delete" aria-label="Hapus">🗑️</button>
+              <div class="task-meta"><span class="badge badge-done-at">✓ Selesai ${jam}</span></div>
+            </div>
+            <button class="icon-btn danger" data-action="delete">🗑️</button>
+          </div>`;
+      }).join('')}</div>`;
+      bindTaskEvents(main);
+    }
+
+    function renderTeam() {
+      const main = document.getElementById('mainContent');
+      main.innerHTML = `
+        <div class="section-label"><span>Status & Kunjungan Tim</span><span>${profiles.length} akun</span></div>
+        ${profiles.map(p => {
+          const on = isOnline(p.last_seen_at);
+          const bizList = p.role === 'admin'
+            ? 'Semua usaha'
+            : (p.assigned_businesses || []).map(id => getBiz(id).name).join(', ') || 'Belum diatur';
+          return `
+            <div class="team-card">
+              <div>
+                <div style="font-weight:700;font-size:15px;">
+                  <span class="online-dot ${on ? 'on' : 'off'}"></span>${escapeHtml(p.display_name)}
+                  <span style="font-size:11px;font-weight:600;color:var(--muted);">(${p.role})</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px;">${escapeHtml(bizList)}</div>
+                <div style="font-size:11px;color:${on ? '#059669' : '#6b7280'};font-weight:600;margin-top:2px;">${formatTimeAgo(p.last_seen_at)}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:18px;font-weight:800;color:var(--primary);">${p.visit_count || 0}x</div>
+                <div style="font-size:10px;color:var(--muted);">kunjungan</div>
               </div>
             </div>`;
-        }).join('')}</div>`;
-      }
-
-      main.innerHTML = html;
-      bindTaskCardEvents(main);
-
-      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-        if (!confirm('Hapus semua riwayat tugas selesai?')) return;
-        state.tasks = state.tasks.filter(t => !t.done);
-        saveState();
-        render();
-        showToast('Riwayat dibersihkan');
+        }).join('')}
+        <div style="margin-top:20px;">
+          <button class="btn-outline" id="logoutBtn">Keluar Akun</button>
+        </div>
+      `;
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await sb.auth.signOut();
+        currentUser = null;
+        currentProfile = null;
+        showLogin();
       });
     }
 
-    function bindTaskCardEvents(container) {
+    function bindTaskEvents(container) {
       container.querySelectorAll('.task-card').forEach(card => {
         const id = card.dataset.id;
         card.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleTask(id, card));
@@ -1019,254 +839,103 @@
       });
     }
 
-    function toggleTask(id, cardEl) {
-      const task = state.tasks.find(t => t.id === id);
+    async function toggleTask(id, card) {
+      const task = tasks.find(t => t.id === id);
       if (!task) return;
-      if (!task.done) {
-        cardEl.classList.add('completing');
-        setTimeout(() => {
-          task.done = true;
-          task.completedAt = new Date().toISOString();
-          saveState();
-          render();
-          showToast('Selesai! Masuk ke riwayat', () => {
-            task.done = false;
-            task.completedAt = null;
-            saveState();
-            render();
-          });
-        }, 180);
-      } else {
-        task.done = false;
-        task.completedAt = null;
-        saveState();
-        render();
-        showToast('Tugas dikembalikan');
-      }
-    }
-
-    function deleteTask(id) {
-      const idx = state.tasks.findIndex(t => t.id === id);
-      if (idx === -1) return;
-      const removed = state.tasks.splice(idx, 1)[0];
-      saveState();
+      const newDone = !task.done;
+      if (newDone) card.classList.add('completing');
+      await sb.from('tasks').update({
+        done: newDone,
+        completed_by: newDone ? currentUser.id : null,
+        completed_at: newDone ? new Date().toISOString() : null
+      }).eq('id', id);
+      await loadTasks();
       render();
-      showToast('Tugas dihapus', () => {
-        state.tasks.splice(idx, 0, removed);
-        saveState();
-        render();
-      });
+      showToast(newDone ? 'Selesai! Masuk riwayat' : 'Dikembalikan ke aktif');
     }
 
-    function renderCategories() {
-      const main = document.getElementById('mainContent');
-      main.innerHTML = `
-        <form class="cat-form" id="addCatForm">
-          <div class="section-label" style="margin:0;">Tambah Kategori Baru</div>
-          <div class="cat-row">
-            <input id="catEmojiInput" type="text" placeholder="📌" maxlength="4" style="width:62px;text-align:center;" />
-            <input id="catNameInput" type="text" placeholder="Nama kategori (mis. Kuliah)" maxlength="24" />
-          </div>
-          <div class="color-palette">
-            ${PALETTE.map(c => `<button type="button" class="color-swatch ${c === newCatColor ? 'selected' : ''}" data-color="${c}" style="background:${c};"></button>`).join('')}
-          </div>
-          <button type="submit" class="btn-primary">Tambah Kategori</button>
-        </form>
-        <div class="section-label">Daftar Kategori</div>
-        <div>
-          ${state.categories.map(c => {
-            const count = state.tasks.filter(t => t.categoryId === c.id && !t.done).length;
-            return `
-              <div class="cat-item">
-                <div class="cat-item-left">
-                  <div class="cat-dot" style="background:${c.color}20;color:${c.color};">${c.emoji}</div>
-                  <div>
-                    <div>${escapeHtml(c.name)}</div>
-                    <div style="font-size:12px;color:var(--muted);font-weight:500;">${count} tugas aktif</div>
-                  </div>
-                </div>
-                ${state.categories.length > 1 ? `<button class="icon-btn danger" data-del-cat="${c.id}" aria-label="Hapus kategori">🗑️</button>` : ''}
-              </div>`;
-          }).join('')}
-        </div>
-      `;
-
-      main.querySelectorAll('.color-swatch').forEach(sw => {
-        sw.addEventListener('click', () => {
-          newCatColor = sw.dataset.color;
-          main.querySelectorAll('.color-swatch').forEach(x => x.classList.toggle('selected', x === sw));
-        });
-      });
-
-      document.getElementById('addCatForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const name = document.getElementById('catNameInput').value.trim();
-        const emoji = document.getElementById('catEmojiInput').value.trim() || '📌';
-        if (!name) return;
-        state.categories.push({ id: uid(), name, emoji, color: newCatColor });
-        saveState();
-        render();
-        showToast(`Kategori "${name}" ditambahkan`);
-      });
-
-      main.querySelectorAll('[data-del-cat]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.delCat;
-          const cat = getCategory(id);
-          if (!confirm(`Hapus kategori "${cat.name}"?`)) return;
-          state.categories = state.categories.filter(c => c.id !== id);
-          if (selectedCategory === id) selectedCategory = 'all';
-          saveState();
-          render();
-          showToast('Kategori dihapus');
-        });
-      });
+    async function deleteTask(id) {
+      await sb.from('tasks').delete().eq('id', id);
+      await loadTasks();
+      render();
+      showToast('Tugas dihapus');
     }
 
-    // Task Modal Logic
+    // Modal
     const taskModal = document.getElementById('taskModal');
     const taskTitleInput = document.getElementById('taskTitleInput');
-    const taskCatInput = document.getElementById('taskCatInput');
-    const catDatalist = document.getElementById('catDatalist');
-    const modalCatChips = document.getElementById('modalCatChips');
+    const taskBizSelect = document.getElementById('taskBizSelect');
     const taskDateInput = document.getElementById('taskDateInput');
     const taskTimeInput = document.getElementById('taskTimeInput');
 
-    function ensureCategoryByName(name) {
-      const clean = name.trim();
-      if (!clean) return 'umum';
-      const existing = state.categories.find(c => c.name.toLowerCase() === clean.toLowerCase());
-      if (existing) return existing.id;
-      const color = PALETTE[state.categories.length % PALETTE.length];
-      const newCat = { id: uid(), name: clean, emoji: '🏷️', color };
-      state.categories.push(newCat);
-      return newCat.id;
-    }
-
-    function openTaskModal(taskId = null) {
-      editingTaskId = taskId;
-      catDatalist.innerHTML = state.categories
-        .map(c => `<option value="${escapeHtml(c.name)}"></option>`)
-        .join('');
-      modalCatChips.innerHTML = state.categories
-        .map(c => `<button type="button" class="quick-btn" data-pick-cat="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</button>`)
-        .join('');
-      modalCatChips.querySelectorAll('[data-pick-cat]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          taskCatInput.value = btn.dataset.pickCat;
-        });
-      });
-
-      if (taskId) {
-        const task = state.tasks.find(t => t.id === taskId);
-        if (!task) return;
+    function openTaskModal(id = null) {
+      editingTaskId = id;
+      taskBizSelect.innerHTML = businesses.map(b => `<option value="${b.id}">${b.emoji} ${escapeHtml(b.name)}</option>`).join('');
+      if (id) {
+        const t = tasks.find(x => x.id === id);
+        if (!t) return;
         document.getElementById('modalTitle').textContent = 'Edit Tugas';
-        taskTitleInput.value = task.title;
-        taskCatInput.value = task.categoryId === 'umum' ? '' : getCategory(task.categoryId).name;
-        taskDateInput.value = task.date || '';
-        taskTimeInput.value = task.time || '';
+        taskTitleInput.value = t.title;
+        taskBizSelect.value = t.business_id;
+        taskDateInput.value = t.due_date || '';
+        taskTimeInput.value = t.due_time || '';
       } else {
         document.getElementById('modalTitle').textContent = 'Tambah Tugas';
         taskTitleInput.value = '';
-        taskCatInput.value = selectedCategory !== 'all' ? getCategory(selectedCategory).name : '';
+        taskBizSelect.value = selectedBiz !== 'all' ? selectedBiz : businesses[0]?.id || '';
         taskDateInput.value = '';
         taskTimeInput.value = '';
       }
-
       taskModal.classList.add('open');
-      setTimeout(() => taskTitleInput.focus(), 100);
+      setTimeout(() => taskTitleInput.focus(), 80);
     }
 
-    function closeTaskModal() {
-      taskModal.classList.remove('open');
-      editingTaskId = null;
-    }
-
-    taskModal.addEventListener('click', e => {
-      if (e.target === taskModal) closeTaskModal();
-    });
-
-    function setRelativeTime(hoursAhead) {
-      const d = new Date(Date.now() + hoursAhead * 3600000);
-      taskDateInput.value = d.toISOString().slice(0, 10);
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      taskTimeInput.value = `${hh}:${mm}`;
-    }
+    taskModal.addEventListener('click', e => { if (e.target === taskModal) taskModal.classList.remove('open'); });
+    document.getElementById('fabBtn').addEventListener('click', () => openTaskModal());
 
     document.querySelectorAll('.quick-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const q = btn.dataset.quick;
-        if (!q) return;
-        if (q === 'plus1h') setRelativeTime(1);
-        else if (q === 'plus3h') setRelativeTime(3);
-        else if (q === 'today') taskDateInput.value = todayStr();
+        if (q === 'plus1h') {
+          const d = new Date(Date.now() + 3600000);
+          taskDateInput.value = d.toISOString().slice(0, 10);
+          taskTimeInput.value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        } else if (q === 'today') taskDateInput.value = todayStr();
         else if (q === 'tomorrow') taskDateInput.value = tomorrowStr();
-        else {
-          taskDateInput.value = '';
-          taskTimeInput.value = '';
-        }
+        else { taskDateInput.value = ''; taskTimeInput.value = ''; }
       });
     });
 
-    document.getElementById('saveTaskBtn').addEventListener('click', () => {
+    document.getElementById('saveTaskBtn').addEventListener('click', async () => {
       const title = taskTitleInput.value.trim();
-      if (!title) {
-        taskTitleInput.focus();
-        return;
-      }
-      const categoryId = ensureCategoryByName(taskCatInput.value);
-      const date = taskDateInput.value;
-      const time = taskTimeInput.value;
-
+      if (!title) { taskTitleInput.focus(); return; }
+      const payload = {
+        title,
+        business_id: taskBizSelect.value,
+        due_date: taskDateInput.value,
+        due_time: taskTimeInput.value
+      };
       if (editingTaskId) {
-        const task = state.tasks.find(t => t.id === editingTaskId);
-        if (task) {
-          task.title = title;
-          task.categoryId = categoryId;
-          task.date = date;
-          task.time = time;
-        }
+        await sb.from('tasks').update(payload).eq('id', editingTaskId);
         showToast('Tugas diperbarui');
       } else {
-        state.tasks.unshift({
-          id: uid(),
-          title,
-          categoryId,
-          date,
-          time,
-          done: false,
-          createdAt: new Date().toISOString(),
-          completedAt: null
-        });
+        await sb.from('tasks').insert({ ...payload, created_by: currentUser.id });
         showToast('Tugas ditambahkan');
       }
-
-      saveState();
-      closeTaskModal();
+      taskModal.classList.remove('open');
+      await loadTasks();
       render();
     });
 
-    // Update countdown / tenggat waktu every 30s
-    setInterval(() => {
-      if (activeTab === 'tasks') render();
-    }, 30000);
-
-    document.getElementById('fabBtn').addEventListener('click', () => openTaskModal());
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeTab = btn.dataset.tab;
-        render();
-      });
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.addEventListener('click', () => { activeTab = b.dataset.tab; render(); });
     });
 
-    render();
-
-    // Register Service Worker for offline PWA app install
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
+
+    init();
   </script>
 </body>
 </html>
