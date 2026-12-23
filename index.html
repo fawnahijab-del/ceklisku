@@ -193,6 +193,41 @@
       border: 1px solid rgba(51, 65, 85, 0.7);
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
+    .btn-cancel {
+      background: #334155;
+      color: var(--text);
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-restore {
+      background: rgba(99, 102, 241, 0.2);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .badge-author {
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+    }
     .task-card.is-urgent {
       background: rgba(239, 68, 68, 0.14);
       border-color: rgba(248, 113, 113, 0.45);
@@ -551,6 +586,19 @@
     </div>
   </div>
 
+  <!-- Confirm Done Modal (2-Step Verification) -->
+  <div class="modal-backdrop" id="confirmDoneModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 class="sheet-title">Konfirmasi Selesai</h2>
+      <div id="confirmDoneText" style="font-size:14px;color:var(--muted);line-height:1.45;"></div>
+      <div class="two-col">
+        <button type="button" class="btn-cancel" id="cancelDoneBtn">Batal</button>
+        <button type="button" class="btn-success" id="confirmDoneBtn">✓ Ya, Selesai</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"><span id="toastMsg"></span></div>
 
   <script>
@@ -597,6 +645,12 @@
 
     function getBiz(id) {
       return businesses.find(b => b.id === id) || { id, name: id, emoji: '🏪', color: '#6b7280' };
+    }
+
+    function getUserName(userId) {
+      if (!userId) return '';
+      const p = profiles.find(x => x.id === userId);
+      return p ? p.display_name : '';
     }
 
     function formatShortDate(dateStr) {
@@ -859,6 +913,7 @@
         const b = getBiz(task.business_id);
         const dl = getDeadlineInfo(task);
         const urg = Boolean(task.is_urgent);
+        const author = getUserName(task.created_by);
         return `
           <div class="task-card ${urg ? 'is-urgent' : ''}" data-id="${task.id}" style="border-left:4px solid ${urg ? '#ef4444' : b.color};">
             <button class="check-btn" data-action="toggle" style="border-color:${urg ? '#ef4444' : b.color};"></button>
@@ -867,9 +922,10 @@
                 <div class="task-title">${escapeHtml(task.title)}</div>
                 <span class="badge" style="background:${b.color}22;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
               </div>
-              ${(urg || dl) ? `<div class="task-meta">
+              ${(urg || dl || author) ? `<div class="task-meta">
                 ${urg ? `<span class="badge badge-urgent">🔥 URGENT</span>` : ''}
                 ${dl ? `<span class="badge badge-time ${dl.cls}">${dl.icon} ${dl.text}</span>` : ''}
+                ${author ? `<span class="badge badge-author">👤 ${escapeHtml(author)}</span>` : ''}
               </div>` : ''}
             </div>
             <button class="icon-btn" data-action="urgent" title="Tandai Urgent" style="opacity:${urg ? '1' : '0.35'};">🔥</button>
@@ -889,16 +945,21 @@
       main.innerHTML = `<div class="task-list">${sorted.map(task => {
         const b = getBiz(task.business_id);
         const jam = task.completed_at ? new Date(task.completed_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        const author = getUserName(task.created_by);
         return `
           <div class="task-card is-done" data-id="${task.id}" style="border-left:4px solid ${b.color};">
             <button class="check-btn done" data-action="toggle">✓</button>
             <div class="task-body">
               <div class="task-title-row">
                 <div class="task-title">${escapeHtml(task.title)}</div>
-                <span class="badge" style="background:${b.color}18;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
+                <span class="badge" style="background:${b.color}22;color:${b.color};">${b.emoji} ${escapeHtml(b.name)}</span>
               </div>
-              <div class="task-meta"><span class="badge badge-done-at">✓ Selesai ${jam}</span></div>
+              <div class="task-meta">
+                <span class="badge badge-done-at">✓ Selesai ${jam}</span>
+                ${author ? `<span class="badge badge-author">👤 ${escapeHtml(author)}</span>` : ''}
+              </div>
             </div>
+            <button class="btn-restore" data-action="toggle">↩ Kembali</button>
             <button class="icon-btn danger" data-action="delete">🗑️</button>
           </div>`;
       }).join('')}</div>`;
@@ -968,7 +1029,9 @@
     function bindTaskEvents(container) {
       container.querySelectorAll('.task-card').forEach(card => {
         const id = card.dataset.id;
-        card.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleTask(id, card));
+        card.querySelectorAll('[data-action="toggle"]').forEach(el => {
+          el.addEventListener('click', () => toggleTask(id, card));
+        });
         const editEl = card.querySelector('[data-action="edit"]');
         if (editEl) editEl.addEventListener('click', () => openTaskModal(id));
         const urgBtn = card.querySelector('[data-action="urgent"]');
@@ -976,6 +1039,35 @@
         card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteTask(id));
       });
     }
+
+    let pendingDoneId = null;
+    const confirmDoneModal = document.getElementById('confirmDoneModal');
+    const confirmDoneText = document.getElementById('confirmDoneText');
+
+    document.getElementById('cancelDoneBtn').addEventListener('click', () => {
+      pendingDoneId = null;
+      confirmDoneModal.classList.remove('open');
+    });
+    confirmDoneModal.addEventListener('click', e => {
+      if (e.target === confirmDoneModal) {
+        pendingDoneId = null;
+        confirmDoneModal.classList.remove('open');
+      }
+    });
+    document.getElementById('confirmDoneBtn').addEventListener('click', async () => {
+      if (!pendingDoneId) return;
+      const id = pendingDoneId;
+      pendingDoneId = null;
+      confirmDoneModal.classList.remove('open');
+      await sb.from('tasks').update({
+        done: true,
+        completed_by: currentUser.id,
+        completed_at: new Date().toISOString()
+      }).eq('id', id);
+      await loadTasks();
+      render();
+      showToast('✓ Selesai! Masuk riwayat');
+    });
 
     async function toggleUrgent(id) {
       const task = tasks.find(t => t.id === id);
@@ -990,16 +1082,20 @@
     async function toggleTask(id, card) {
       const task = tasks.find(t => t.id === id);
       if (!task) return;
-      const newDone = !task.done;
-      if (newDone) card.classList.add('completing');
+      if (!task.done) {
+        pendingDoneId = id;
+        confirmDoneText.innerHTML = `Yakin sudah menyelesaikan tugas <b>"${escapeHtml(task.title)}"</b>?`;
+        confirmDoneModal.classList.add('open');
+        return;
+      }
       await sb.from('tasks').update({
-        done: newDone,
-        completed_by: newDone ? currentUser.id : null,
-        completed_at: newDone ? new Date().toISOString() : null
+        done: false,
+        completed_by: null,
+        completed_at: null
       }).eq('id', id);
       await loadTasks();
       render();
-      showToast(newDone ? 'Selesai! Masuk riwayat' : 'Dikembalikan ke aktif');
+      showToast('↩ Dikembalikan ke daftar aktif');
     }
 
     async function deleteTask(id) {
