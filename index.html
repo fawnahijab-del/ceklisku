@@ -703,7 +703,12 @@
 
       // Realtime updates
       sb.channel('ceklisku-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async payload => {
+          const rec = payload.new;
+          if (rec && rec.is_urgent && !rec.done && (payload.eventType === 'INSERT' || (payload.eventType === 'UPDATE' && !payload.old?.is_urgent))) {
+            const b = getBiz(rec.business_id);
+            sendLocalNotification(`🔥 URGENT · ${b.name}`, rec.title || 'Ada tugas urgent baru!');
+          }
           await loadTasks();
           render();
         })
@@ -712,6 +717,42 @@
           if (activeTab === 'team') render();
         })
         .subscribe();
+
+      // Check 08:00 morning reminder every 30s
+      checkMorningReminder();
+      setInterval(checkMorningReminder, 30000);
+    }
+
+    function sendLocalNotification(title, body) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        if (navigator.serviceWorker?.ready) {
+          navigator.serviceWorker.ready.then(reg => {
+            reg.showNotification(title, {
+              body,
+              icon: './icon-192.png',
+              badge: './icon-192.png',
+              vibrate: [200, 100, 200]
+            });
+          });
+        } else {
+          new Notification(title, { body, icon: './icon-192.png' });
+        }
+      } catch {}
+    }
+
+    function checkMorningReminder() {
+      const now = new Date();
+      if (now.getHours() === 8 && now.getMinutes() === 0) {
+        const key = 'ceklisku_morning_' + todayStr();
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key, '1');
+          sendLocalNotification(
+            'CeklisKu — Pengingat Pagi',
+            'Hallo selamat pagi bismillah, jangan lupa dicek ya yang harus dikerjakan'
+          );
+        }
+      }
     }
 
     async function loadData() {
@@ -866,7 +907,11 @@
 
     function renderTeam() {
       const main = document.getElementById('mainContent');
+      const notifBtn = ('Notification' in window && Notification.permission !== 'granted')
+        ? `<button class="btn-primary" id="enableNotifBtn" style="width:100%;margin-bottom:12px;background:#0ea5e9;">🔔 Aktifkan Notifikasi (Urgent & Pagi 08:00)</button>`
+        : `<div style="font-size:12px;color:#059669;font-weight:700;margin-bottom:10px;text-align:center;">🔔 Notifikasi aktif di perangkat ini</div>`;
       main.innerHTML = `
+        ${notifBtn}
         <div class="section-label"><span>Status & Kunjungan Tim</span><span>${profiles.length} akun</span></div>
         ${profiles.map(p => {
           const on = isOnline(p.last_seen_at);
@@ -897,6 +942,18 @@
           🔒 Perangkat terkunci ke akun <b>${escapeHtml(currentProfile?.display_name || '')}</b>
         </div>`}
       `;
+      const enableNotifBtn = document.getElementById('enableNotifBtn');
+      if (enableNotifBtn) {
+        enableNotifBtn.addEventListener('click', async () => {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            sendLocalNotification('CeklisKu', 'Notifikasi aktif! Urgent & pengingat jam 08:00 siap.');
+            render();
+          } else {
+            showToast('Notifikasi belum diizinkan');
+          }
+        });
+      }
       const logoutBtn = document.getElementById('logoutBtn');
       if (logoutBtn) {
         logoutBtn.addEventListener('click', async () => {
