@@ -656,6 +656,15 @@
     let toastTimer = null;
     let heartbeatTimer = null;
 
+    function getDeviceId() {
+      let id = localStorage.getItem('ceklisku_device_id');
+      if (!id) {
+        id = 'dev-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+        localStorage.setItem('ceklisku_device_id', id);
+      }
+      return id;
+    }
+
     function toInternalEmail(username) {
       const clean = username.trim().toLowerCase();
       if (clean.includes('@')) return clean;
@@ -777,6 +786,19 @@
     });
 
     async function enterApp() {
+      // Enforce 1 owner = 1 phone (Admin allowed on multiple devices)
+      const { data: allowed } = await sb.rpc('claim_device', { p_device_id: getDeviceId() });
+      if (allowed === false) {
+        await sb.auth.signOut();
+        currentUser = null;
+        currentProfile = null;
+        showLogin();
+        const errEl = document.getElementById('loginError');
+        errEl.textContent = 'Akun ini sudah terkunci di HP lain. Hubungi Admin untuk reset.';
+        errEl.style.display = 'block';
+        return;
+      }
+
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('mainApp').style.display = 'flex';
 
@@ -1038,6 +1060,7 @@
               <div style="text-align:right;">
                 <div style="font-size:18px;font-weight:800;color:var(--primary);">${p.visit_count || 0}x</div>
                 <div style="font-size:10px;color:var(--muted);">kunjungan</div>
+                ${p.role === 'owner' && p.device_id ? `<button class="btn-restore" data-reset-dev="${p.id}" style="margin-top:4px;font-size:10px;padding:3px 7px;">🔓 Reset HP</button>` : ''}
               </div>` : ''}
             </div>`;
         }).join('')}
@@ -1049,6 +1072,23 @@
           🔒 Perangkat terkunci ke akun <b>${escapeHtml(currentProfile?.display_name || '')}</b>
         </div>`}
       `;
+      main.querySelectorAll('[data-reset-dev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const uid = btn.dataset.resetDev;
+          openConfirmModal({
+            title: 'Reset Kunci HP',
+            html: 'Lepas kunci HP untuk akun ini agar bisa login di HP baru?',
+            okText: '🔓 Ya, Reset',
+            okBg: 'var(--primary)',
+            onOk: async () => {
+              await sb.rpc('reset_device', { p_user_id: uid });
+              await loadProfiles();
+              render();
+              showToast('Kunci HP direset');
+            }
+          });
+        });
+      });
       const enableNotifBtn = document.getElementById('enableNotifBtn');
       if (enableNotifBtn) {
         enableNotifBtn.addEventListener('click', async () => {
@@ -1102,8 +1142,16 @@
       if (dl) lines.push(`Tenggat: ${dl.text}`);
       if (author) lines.push(`Dibuat oleh: ${author}`);
       lines.push('', 'Buka CeklisKu:', 'https://fawnahijab-del.github.io/ceklisku/');
-      const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
-      window.open(url, '_blank');
+      const text = encodeURIComponent(lines.join('\n'));
+      const isAndroid = /android/i.test(navigator.userAgent);
+      if (isAndroid) {
+        // Direct to WhatsApp Business (com.whatsapp.w4b) on Android
+        window.location.href = `intent://send?text=${text}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+      } else if (navigator.share) {
+        navigator.share({ text: lines.join('\n') }).catch(() => {});
+      } else {
+        window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+      }
     }
 
     let pendingConfirmAction = null;
