@@ -665,6 +665,16 @@
     </div>
   </div>
 
+  <!-- Pick Business Modal for Share PNG -->
+  <div class="modal-backdrop" id="sharePngModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 class="sheet-title">📸 Share PNG per Usaha</h2>
+      <div style="font-size:13px;color:var(--muted);">Pilih usaha yang ingin dibagikan ke WhatsApp:</div>
+      <div id="sharePngBizList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
   <!-- Confirm Done Modal (2-Step Verification) -->
   <div class="modal-backdrop" id="confirmDoneModal">
     <div class="sheet">
@@ -1625,9 +1635,37 @@
       b.addEventListener('click', () => { activeTab = b.dataset.tab; render(); });
     });
 
+    const sharePngModal = document.getElementById('sharePngModal');
+    const sharePngBizList = document.getElementById('sharePngBizList');
+    if (sharePngModal) {
+      sharePngModal.addEventListener('click', e => {
+        if (e.target === sharePngModal) sharePngModal.classList.remove('open');
+      });
+    }
+
     const headerSharePngBtn = document.getElementById('headerSharePngBtn');
     if (headerSharePngBtn) {
-      headerSharePngBtn.addEventListener('click', () => shareBusinessPNG(selectedBiz));
+      headerSharePngBtn.addEventListener('click', () => {
+        if (selectedBiz !== 'all') {
+          shareBusinessPNG(selectedBiz);
+          return;
+        }
+        const activeTasks = tasks.filter(t => !t.done);
+        sharePngBizList.innerHTML = businesses.map(b => {
+          const cnt = activeTasks.filter(t => t.business_id === b.id).length;
+          return `<button type="button" class="team-card" data-png-biz="${b.id}" style="width:100%;border:1px solid ${b.color}55;cursor:pointer;margin:0;color:var(--text);">
+            <span style="font-weight:700;font-size:15px;">${b.emoji} ${escapeHtml(b.name)}</span>
+            <span class="badge" style="background:${b.color}22;color:${b.color};">${cnt} tugas</span>
+          </button>`;
+        }).join('');
+        sharePngBizList.querySelectorAll('[data-png-biz]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sharePngModal.classList.remove('open');
+            shareBusinessPNG(btn.dataset.pngBiz);
+          });
+        });
+        sharePngModal.classList.add('open');
+      });
     }
 
     // Theme toggle (Dark / Light)
