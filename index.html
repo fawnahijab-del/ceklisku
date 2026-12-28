@@ -586,7 +586,10 @@
       </div>
       <div>
         <label class="field-label" for="loginPassword">PIN / Password</label>
-        <input id="loginPassword" type="password" placeholder="Masukkan PIN/Password" autocomplete="current-password" required />
+        <div style="position:relative;">
+          <input id="loginPassword" type="password" placeholder="Masukkan PIN/Password" autocomplete="current-password" required style="padding-right:44px;" />
+          <button type="button" id="togglePassBtn" aria-label="Lihat password" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 6px;">👁️</button>
+        </div>
       </div>
       <button type="submit" class="btn-primary" id="loginBtn">Masuk</button>
     </form>
@@ -806,6 +809,16 @@
       document.getElementById('loginScreen').style.display = 'flex';
       document.getElementById('mainApp').style.display = 'none';
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+    }
+
+    const togglePassBtn = document.getElementById('togglePassBtn');
+    if (togglePassBtn) {
+      togglePassBtn.addEventListener('click', () => {
+        const inp = document.getElementById('loginPassword');
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        togglePassBtn.textContent = show ? '🙈' : '👁️';
+      });
     }
 
     document.getElementById('loginForm').addEventListener('submit', async e => {
