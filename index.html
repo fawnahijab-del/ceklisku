@@ -50,6 +50,45 @@
     body.light-mode .badge-author { background: #f1f5f9; color: #475569; }
     body.light-mode .btn-cancel { background: #e5e7eb; color: #111827; }
 
+    .btn-share-png {
+      border: 1px solid rgba(37, 211, 102, 0.45);
+      background: rgba(37, 211, 102, 0.14);
+      color: #4ade80;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .notif-banner {
+      background: rgba(14, 165, 233, 0.16);
+      border: 1px solid rgba(14, 165, 233, 0.4);
+      color: #7dd3fc;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .notif-banner button {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
     .theme-btn {
       border: 1px solid var(--border);
       background: var(--surface);
@@ -786,19 +825,7 @@
     });
 
     async function enterApp() {
-      // Enforce 1 owner = 1 phone (Admin allowed on multiple devices)
-      const { data: allowed } = await sb.rpc('claim_device', { p_device_id: getDeviceId() });
-      if (allowed === false) {
-        await sb.auth.signOut();
-        currentUser = null;
-        currentProfile = null;
-        showLogin();
-        const errEl = document.getElementById('loginError');
-        errEl.textContent = 'Akun ini sudah terkunci di HP lain. Hubungi Admin untuk reset.';
-        errEl.style.display = 'block';
-        return;
-      }
-
+      // Allow 1 owner to log in on multiple devices (each owner has their own ID & unique password)
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('mainApp').style.display = 'flex';
 
@@ -864,7 +891,7 @@
           localStorage.setItem(key, '1');
           sendLocalNotification(
             'CeklisKu — Pengingat Pagi',
-            'Hallo selamat pagi bismillah, jangan lupa dicek ya yang harus dikerjakan'
+            'jangan lupa cek kerjaan hari ini ya'
           );
         }
       }
@@ -948,10 +975,15 @@
           : `background:${b.color}14;border-color:${b.color}44;color:${b.color};`;
         return `<button class="chip ${isActive ? 'active' : ''}" data-biz="${b.id}" style="${style}">${b.emoji} ${escapeHtml(b.name)} <span class="count">${count}</span></button>`;
       }).join('');
-      el.innerHTML = allBtn + bizBtns;
+      const sharePngBtn = businesses.length > 0
+        ? `<button class="btn-share-png" id="sharePngBtn" title="Share PNG per usaha ke WA">📸 Share PNG</button>`
+        : '';
+      el.innerHTML = allBtn + bizBtns + sharePngBtn;
       el.querySelectorAll('.chip').forEach(btn => {
         btn.addEventListener('click', () => { selectedBiz = btn.dataset.biz; render(); });
       });
+      const pngBtn = document.getElementById('sharePngBtn');
+      if (pngBtn) pngBtn.addEventListener('click', () => shareBusinessPNG(selectedBiz));
     }
 
     function renderTasks(activeTasks) {
@@ -966,11 +998,18 @@
         main.innerHTML = `<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Belum ada usaha ditugaskan</div><div class="empty-sub">Minta Admin untuk mengatur akses usahamu.</div></div>`;
         return;
       }
+      const notifBannerHtml = ('Notification' in window && Notification.permission !== 'granted')
+        ? `<div class="notif-banner">
+            <span>🔔 Aktifkan pengingat pagi jam 08:00 & Urgent</span>
+            <button type="button" id="bannerNotifBtn">Nyalakan</button>
+          </div>`
+        : '';
       if (list.length === 0) {
-        main.innerHTML = `<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Semua beres!</div><div class="empty-sub">Ketuk <b>+</b> untuk tambah tugas baru.</div></div>`;
+        main.innerHTML = `${notifBannerHtml}<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Semua beres!</div><div class="empty-sub">Ketuk <b>+</b> untuk tambah tugas baru.</div></div>`;
+        bindNotifBanner();
         return;
       }
-      main.innerHTML = `<div class="task-list">${list.map(task => {
+      main.innerHTML = `${notifBannerHtml}<div class="task-list">${list.map(task => {
         const b = getBiz(task.business_id);
         const dl = getDeadlineInfo(task);
         const urg = Boolean(task.is_urgent);
@@ -999,6 +1038,134 @@
           </div>`;
       }).join('')}</div>`;
       bindTaskEvents(main);
+      bindNotifBanner();
+    }
+
+    function bindNotifBanner() {
+      const btn = document.getElementById('bannerNotifBtn');
+      if (!btn) return;
+      btn.addEventListener('click', async () => {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          sendLocalNotification('CeklisKu', 'Notifikasi aktif! Pengingat pagi 08:00 & Urgent siap.');
+          render();
+        } else {
+          showToast('Notifikasi belum diizinkan');
+        }
+      });
+    }
+
+    async function shareBusinessPNG(bizId) {
+      const bizObj = bizId === 'all'
+        ? { id: 'all', name: 'Semua Usaha', emoji: '📋', color: '#4f46e5' }
+        : getBiz(bizId);
+      const list = tasks
+        .filter(t => !t.done && (bizId === 'all' || t.business_id === bizId))
+        .slice()
+        .sort((a, b) => {
+          if (Boolean(b.is_urgent) !== Boolean(a.is_urgent)) return b.is_urgent ? 1 : -1;
+          return (b.created_at || '').localeCompare(a.created_at || '');
+        });
+
+      const W = 720;
+      const pad = 36;
+      const headerH = 128;
+      const rowH = 66;
+      const footerH = 64;
+      const rows = Math.max(list.length, 1);
+      const H = headerH + rows * rowH + footerH + pad;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, W, H);
+
+      // Header bar
+      ctx.fillStyle = bizObj.color || '#4f46e5';
+      ctx.fillRect(0, 0, W, headerH);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText(`${bizObj.emoji} ${bizObj.name}`, pad, 56);
+
+      const dateText = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      ctx.font = '500 18px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillText(`Rincian Kerjaan · ${dateText} · ${list.length} tugas`, pad, 94);
+
+      // Rows
+      let y = headerH + 20;
+      if (list.length === 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(pad, y, W - pad * 2, 52);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+        ctx.fillText('🎉 Semua beres! Tidak ada tugas aktif.', pad + 18, y + 33);
+      } else {
+        list.forEach((t, idx) => {
+          const urg = Boolean(t.is_urgent);
+          ctx.fillStyle = urg ? '#3b1820' : '#1e293b';
+          ctx.fillRect(pad, y, W - pad * 2, rowH - 10);
+
+          // Left accent bar
+          const b = getBiz(t.business_id);
+          ctx.fillStyle = urg ? '#ef4444' : b.color;
+          ctx.fillRect(pad, y, 6, rowH - 10);
+
+          // Task title
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+          const prefix = urg ? '🔥 [URGENT] ' : `${idx + 1}. `;
+          const rawTitle = prefix + t.title;
+          const title = rawTitle.length > 52 ? rawTitle.slice(0, 49) + '…' : rawTitle;
+          ctx.fillText(title, pad + 18, y + 26);
+
+          // Meta line
+          const author = getUserName(t.created_by);
+          const dl = getDeadlineInfo(t);
+          const metaParts = [b.name];
+          if (dl) metaParts.push(dl.text);
+          if (author) metaParts.push(`oleh ${author}`);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '500 14px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+          ctx.fillText(metaParts.join(' · '), pad + 18, y + 47);
+
+          y += rowH;
+        });
+      }
+
+      // Footer
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 15px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText('CeklisKu · https://fawnahijab-del.github.io/ceklisku/', pad, H - 24);
+
+      canvas.toBlob(async blob => {
+        if (!blob) return;
+        const fileName = `ceklisku-${bizObj.id}.png`;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: `CeklisKu - ${bizObj.name}`,
+              text: `Rincian kerjaan ${bizObj.name}`
+            });
+            return;
+          } catch {}
+        }
+        // Fallback: download PNG
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Gambar PNG tersimpan! Siap kirim ke WA');
+      }, 'image/png');
     }
 
     function renderHistory(doneTasks) {
@@ -1030,6 +1197,134 @@
           </div>`;
       }).join('')}</div>`;
       bindTaskEvents(main);
+      bindNotifBanner();
+    }
+
+    function bindNotifBanner() {
+      const btn = document.getElementById('bannerNotifBtn');
+      if (!btn) return;
+      btn.addEventListener('click', async () => {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          sendLocalNotification('CeklisKu', 'Notifikasi aktif! Pengingat pagi 08:00 & Urgent siap.');
+          render();
+        } else {
+          showToast('Notifikasi belum diizinkan');
+        }
+      });
+    }
+
+    async function shareBusinessPNG(bizId) {
+      const bizObj = bizId === 'all'
+        ? { id: 'all', name: 'Semua Usaha', emoji: '📋', color: '#4f46e5' }
+        : getBiz(bizId);
+      const list = tasks
+        .filter(t => !t.done && (bizId === 'all' || t.business_id === bizId))
+        .slice()
+        .sort((a, b) => {
+          if (Boolean(b.is_urgent) !== Boolean(a.is_urgent)) return b.is_urgent ? 1 : -1;
+          return (b.created_at || '').localeCompare(a.created_at || '');
+        });
+
+      const W = 720;
+      const pad = 36;
+      const headerH = 128;
+      const rowH = 66;
+      const footerH = 64;
+      const rows = Math.max(list.length, 1);
+      const H = headerH + rows * rowH + footerH + pad;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, W, H);
+
+      // Header bar
+      ctx.fillStyle = bizObj.color || '#4f46e5';
+      ctx.fillRect(0, 0, W, headerH);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText(`${bizObj.emoji} ${bizObj.name}`, pad, 56);
+
+      const dateText = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      ctx.font = '500 18px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillText(`Rincian Kerjaan · ${dateText} · ${list.length} tugas`, pad, 94);
+
+      // Rows
+      let y = headerH + 20;
+      if (list.length === 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(pad, y, W - pad * 2, 52);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+        ctx.fillText('🎉 Semua beres! Tidak ada tugas aktif.', pad + 18, y + 33);
+      } else {
+        list.forEach((t, idx) => {
+          const urg = Boolean(t.is_urgent);
+          ctx.fillStyle = urg ? '#3b1820' : '#1e293b';
+          ctx.fillRect(pad, y, W - pad * 2, rowH - 10);
+
+          // Left accent bar
+          const b = getBiz(t.business_id);
+          ctx.fillStyle = urg ? '#ef4444' : b.color;
+          ctx.fillRect(pad, y, 6, rowH - 10);
+
+          // Task title
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+          const prefix = urg ? '🔥 [URGENT] ' : `${idx + 1}. `;
+          const rawTitle = prefix + t.title;
+          const title = rawTitle.length > 52 ? rawTitle.slice(0, 49) + '…' : rawTitle;
+          ctx.fillText(title, pad + 18, y + 26);
+
+          // Meta line
+          const author = getUserName(t.created_by);
+          const dl = getDeadlineInfo(t);
+          const metaParts = [b.name];
+          if (dl) metaParts.push(dl.text);
+          if (author) metaParts.push(`oleh ${author}`);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '500 14px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+          ctx.fillText(metaParts.join(' · '), pad + 18, y + 47);
+
+          y += rowH;
+        });
+      }
+
+      // Footer
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 15px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText('CeklisKu · https://fawnahijab-del.github.io/ceklisku/', pad, H - 24);
+
+      canvas.toBlob(async blob => {
+        if (!blob) return;
+        const fileName = `ceklisku-${bizObj.id}.png`;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: `CeklisKu - ${bizObj.name}`,
+              text: `Rincian kerjaan ${bizObj.name}`
+            });
+            return;
+          } catch {}
+        }
+        // Fallback: download PNG
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Gambar PNG tersimpan! Siap kirim ke WA');
+      }, 'image/png');
     }
 
     function renderTeam() {
